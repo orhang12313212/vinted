@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vinted Manager</title>
+<meta name="claude:search" content="Gestionnaire privé de ventes Vinted à saisie manuelle : annonces, offres favoris, négociation, stock et bénéfices. Interface sombre violette et bleue.">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:#07070b;color:#f4f4f8;font:16px/1.5 Sora,system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}
+h1{font-size:22px;background:linear-gradient(90deg,#a78bfa,#60a5fa);-webkit-background-clip:text;color:transparent}
+nav{display:flex;gap:6px;margin-bottom:14px}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:12px;border:1px solid #2b2b3a;background:#1a1a24;padding:10px;min-height:44px;width:100%;min-width:0}
+button{cursor:pointer;font-weight:600}
+.p,nav .on{background:linear-gradient(135deg,#7c3aed,#2563eb);border:0}
+nav button{font-size:13px;padding:8px 2px}
+.c{background:#12121a;border:1px solid #23232f;border-radius:16px;padding:14px;margin-bottom:10px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{font-size:12px;color:#a5a5b8;display:block}
+b.n{font-size:22px;display:block}
+.m{color:#a5a5b8;font-size:13px}
+textarea{min-height:110px}
+</style></head><body><main>
+<h1>Vinted Manager</h1>
+<p class="m" id="st">Chargement de tes données…</p>
+<nav id="nav"></nav><div id="v"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const eur=n=>(Math.round(n*100)/100).toLocaleString('fr-FR')+' €';
+let items=[],col=null,tab='Accueil',edit=null;
+const active=()=>items.filter(i=>!i.sold),find=id=>items.find(i=>i.id===id);
+const stale=i=>!i.sold&&Date.now()-i.signal>1728e5;
+const card=(t,v)=>`<div class="c"><span class="m">${t}</span><b class="n">${v}</b></div>`;
+const field=(k,l,v,t='number')=>`<label>${l}<input id="${k}" type="${t}" ${t=='number'?'min="0" step="any" inputmode="decimal"':''} value="${E(v)}"></label>`;
+const opts=()=>active().map(i=>`<option value="${i.id}">${E(i.title)} · ${eur(i.price)}</option>`).join('');
+function message(i){
+ const h=+new Intl.DateTimeFormat('fr-FR',{hour:'numeric',hourCycle:'h23',timeZone:'Europe/Paris'}).formatToParts(new Date()).find(p=>p.type=='hour').value;
+ const p=Math.min(i.price,Math.max(i.min,Math.round(i.price*.9)));
+ if(p>=i.price)return 'Prix minimum atteint : aucune réduction à proposer.';
+ return (h>=6&&h<21?`Coucou 😊 Merci pour ton intérêt ! Je peux te proposer un petit prix spécial pour cet article : ${eur(p)} ❤️ Si ça t’intéresse, je peux te l’envoyer dès maintenant 📦✨`
+ :`Bonsoir 😊 Merci pour ton favori ! Je peux te proposer une petite réduction spéciale : ${eur(p)} 🥰 Tu peux profiter de cette offre dès maintenant et je pourrai te l’envoyer dès demain 📦❤️`);
+}
+const views={
+Accueil(){const s=items.filter(i=>i.sold),old=items.filter(stale);
+ return `<div class="g">${card('Annonces actives',active().length)}${card('Favoris saisis',active().reduce((a,i)=>a+i.favs,0))}${card('Ventes',s.length)}${card('Chiffre d’affaires',eur(s.reduce((a,i)=>a+i.sold,0)))}${card('Bénéfice estimé',eur(s.reduce((a,i)=>a+i.sold-i.cost,0)))}${card('Prix moyen',s.length?eur(s.reduce((a,i)=>a+i.sold,0)/s.length):'–')}</div>
+ <div class="c"><strong>À améliorer (48 h sans nouvelle visite ni favori saisi)</strong>${old.map(i=>`<p>${E(i.title)}<br><span class="m">Mets à jour ses chiffres, puis revois la photo principale, le titre ou le prix.</span></p>`).join('')||'<p class="m">Rien à signaler.</p>'}</div>
+ <button id="exp">Exporter mes données</button><p><button id="imp">Restaurer une sauvegarde</button></p><textarea id="out" hidden readonly></textarea>`},
+Annonces(){const i=find(edit)||{};
+ return `<div class="c g">${field('title','Titre',i.title??'','text')}${field('price','Prix (€)',i.price??'')}${field('min','Prix minimum (€)',i.min??'')}${field('cost','Coût d’achat (€)',i.cost??'')}${field('seen','Visites',i.seen??0)}${field('favs','Favoris',i.favs??0)}${field('sold','Vendu à (€), 0 si en vente',i.sold??0)}<button class="p" id="save">${edit?'Enregistrer':'Ajouter'}</button></div>`+
+ items.map(i=>`<div class="c"><strong>${E(i.title)}</strong><p class="m">${eur(i.price)} · min. ${eur(i.min)} · ${i.seen} visites · ${i.favs} favoris · ${i.sold?'vendu '+eur(i.sold):'en vente'}</p><button data-e="${i.id}">Modifier</button></div>`).join('')},
+Offres(){if(!active().length)return '<p class="c">Ajoute d’abord une annonce.</p>';
+ return `<div class="c"><label>Article<select id="it">${opts()}</select></label>${field('offer','Offre reçue (€)','')}<p><button class="p" id="neg">Analyser l’offre</button></p><p id="res"></p></div>
+ <div class="c"><button id="fav">Message pour un favori</button><p></p><button id="lot">Message pour plusieurs favoris</button><textarea id="msg" aria-label="Message préparé"></textarea><button id="copy">Copier</button><p class="m">Tu l’envoies toi-même dans Vinted. Vérifie que cet acheteur n’a pas déjà reçu d’offre.</p></div>`}};
+function render(){$('#nav').innerHTML=Object.keys(views).map(t=>`<button class="${t==tab?'on':''}" data-t="${t}">${t}</button>`).join('');$('#v').innerHTML=views[tab]()}
+async function copy(el){try{await navigator.clipboard.writeText(el.value);$('#st').textContent='Copié.'}catch{el.select();$('#st').textContent='Texte sélectionné : touche Copier.'}}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.t){tab=b.dataset.t;edit=null;render()}
+ else if(b.dataset.e){edit=b.dataset.e;render();scrollTo(0,0)}
+ else if(b.id=='save'){
+  const n=k=>Math.max(0,+$('#'+k).value||0),old=find(edit);
+  const d={title:$('#title').value.trim(),price:n('price'),min:n('min'),cost:n('cost'),seen:n('seen'),favs:n('favs'),sold:n('sold')};
+  if(!d.title||!d.price)return $('#st').textContent='Titre et prix obligatoires.';
+  d.signal=old&&d.seen<=old.seen&&d.favs<=old.favs?old.signal:Date.now();
+  if(!col)return $('#st').textContent='Sauvegarde indisponible ici.';
+  b.disabled=true;
+  try{await col.doc(edit||'a'+Date.now()).set(d);edit=null;$('#st').textContent='Enregistré.';render()}
+  catch{b.disabled=false;$('#st').textContent='Échec de l’enregistrement, réessaie.'}
+ }
+ else if(b.id=='neg'){
+  const i=find($('#it').value),o=+$('#offer').value;if(!o)return;
+  const c=Math.min(i.price,Math.max(i.min+1,Math.round((i.price+o)/2)));
+  $('#res').textContent=`Écart : ${eur(i.price-o)}. `+(o>=i.min&&o>=i.price*.9?'Recommandation : accepter (au-dessus du minimum, à moins de 10 % du prix).':`Recommandation : contre-proposer ${eur(c)}`+(o<i.min?` car l’offre est sous ton minimum de ${eur(i.min)}.`:'.'));
+ }
+ else if(b.id=='fav')$('#msg').value=message(find($('#it').value));
+ else if(b.id=='lot')$('#msg').value='Coucou 😊 J’ai vu que plusieurs de mes articles t’intéressaient ! Je peux te proposer un prix avantageux si tu souhaites prendre plusieurs articles 🛍️❤️';
+ else if(b.id=='copy')copy($('#msg'));
+ else if(b.id=='exp'){const t=$('#out');t.hidden=false;t.value=JSON.stringify(items);copy(t)}
+});
+render();
+try{
+ items=JSON.parse(localStorage.getItem('vm'))||[];
+ col={doc:id=>({set:async d=>{const n=[...items.filter(i=>i.id!==id),{...d,id}];localStorage.setItem('vm',JSON.stringify(n));items=n}})};
+ $('#st').textContent='Données gardées sur cet iPhone. Aucune connexion à Vinted.';render();
+}catch{$('#st').textContent='Lecture des données impossible : rien ne sera enregistré.'}
+document.addEventListener('click',e=>{
+ if(e.target.id!='imp'||!col)return;
+ const t=prompt('Colle ta sauvegarde (remplace les données actuelles)');if(!t)return;
+ try{const n=JSON.parse(t);if(!Array.isArray(n)||!n.every(i=>i&&/^a\d+$/.test(i.id)&&typeof i.title=='string'&&['price','min','cost','seen','favs','sold','signal'].every(k=>Number.isFinite(i[k]))))throw 0;
+ localStorage.setItem('vm',JSON.stringify(n));items=n;render();$('#st').textContent='Sauvegarde restaurée.'}catch{$('#st').textContent='Sauvegarde non valide.'}
+});
+</script></body></html>
